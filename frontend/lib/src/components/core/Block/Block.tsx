@@ -408,11 +408,21 @@ export const BlockNodeRenderer = (
   }
 
   if (node.deltaBlock.tabContainer) {
+    // When the tab container has an explicit height (fixed pixels or "stretch"),
+    // let the inner content wrapper fill the tab panel so children that use
+    // height="stretch" can size relative to the panel.
+    const hasHeightConfig = notNullOrUndefined(node.deltaBlock.heightConfig)
+    const contentHeight = hasHeightConfig ? "100%" : "auto"
     const renderTabContent = (
       mappedChildProps: JSX.IntrinsicAttributes & BlockPropsWithoutWidth
     ): ReactElement => {
       // avoid circular dependency where Tab uses VerticalBlock but VerticalBlock uses tabs
-      return <ContainerContentsWrapper {...mappedChildProps} height="auto" />
+      return (
+        <ContainerContentsWrapper
+          {...mappedChildProps}
+          height={contentHeight}
+        />
+      )
     }
     // We can't use StyledLayoutWrapper for tabs currently because of the horizontal scrolling
     // management that is handled in the Tabs component. TODO(lwilby): Investigate whether it makes
@@ -422,6 +432,8 @@ export const BlockNodeRenderer = (
       isStale,
       renderTabContent,
       width: styles.width,
+      height: hasHeightConfig ? styles.height : undefined,
+      overflow: hasHeightConfig ? styles.overflow : undefined,
       flex: styles.flex,
       fragmentId: node.fragmentId,
     }

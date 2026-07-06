@@ -28,13 +28,22 @@ import { STALE_STYLES } from "~lib/theme/consts"
 interface StyledTabContainerProps {
   isOverflowing: boolean
   width: React.CSSProperties["width"]
+  height?: React.CSSProperties["height"]
+  overflow?: React.CSSProperties["overflow"]
   flex: React.CSSProperties["flex"]
 }
 
 export const StyledTabContainer = styled.div<StyledTabContainerProps>(
-  ({ isOverflowing, width, flex }) => ({
+  ({ isOverflowing, width, height, overflow, flex }) => ({
     position: isOverflowing ? "relative" : undefined,
     width: width || undefined,
+    height: height || undefined,
+    // When the container has a constrained height, lay out the tab list and
+    // panel as a column so the active panel can grow and scroll internally.
+    display: height ? "flex" : undefined,
+    flexDirection: height ? "column" : undefined,
+    // Prevent double scrollbars: outer container clips, the active panel scrolls.
+    overflow: height ? "hidden" : overflow || undefined,
     flex: flex || undefined,
   })
 )
@@ -85,12 +94,17 @@ export const StyledScrollArrow = styled.button<StyledScrollArrowProps>(
   })
 )
 
-/** Fills StyledTabContainer. Uses column flex per RAC convention for horizontal tabs. */
-export const StyledTabsRoot = styled(RATabs)({
+/** Fills StyledTabContainer. Uses column flex per RAC convention for horizontal tabs.
+ * When `$constrainedHeight` is true, the root fills its parent so the active
+ * tab panel can scroll internally rather than the whole page. */
+export const StyledTabsRoot = styled(RATabs, {
+  shouldForwardProp: prop => prop !== "$constrainedHeight",
+})<{ $constrainedHeight?: boolean }>(({ $constrainedHeight }) => ({
   display: "flex",
   flexDirection: "column",
   width: "100%",
-})
+  ...($constrainedHeight ? { flex: 1, minHeight: 0 } : {}),
+}))
 
 /** Tab list strip with bottom border separator. overflow-y: clip (the official RAC
  * recommendation) prevents a Y-scroll container from being created while still
@@ -177,10 +191,17 @@ export const StyledTab = styled(RATab, {
  * RAC (not `hidden`), which prevents interaction but does NOT hide them visually.
  * We explicitly hide [inert] panels so only the active panel is visible.
  * The active panel is focusable (RAC sets tabIndex=0 on role="tabpanel"), so we
- * suppress the default outline and show Streamlit's focus ring for keyboard users. */
-export const StyledTabPanel = styled(RATabPanel)(({ theme }) => ({
+ * suppress the default outline and show Streamlit's focus ring for keyboard users.
+ * When `$constrainedHeight` is true, the active panel grows to fill the remaining
+ * height and scrolls internally when its content overflows. */
+export const StyledTabPanel = styled(RATabPanel, {
+  shouldForwardProp: prop => prop !== "$constrainedHeight",
+})<{ $constrainedHeight?: boolean }>(({ theme, $constrainedHeight }) => ({
   paddingTop: theme.spacing.lg,
   outline: "none",
+  ...($constrainedHeight
+    ? { flex: 1, minHeight: 0, overflow: "auto" }
+    : {}),
   "&[data-focus-visible]": {
     boxShadow: theme.shadows.focusRing,
   },
